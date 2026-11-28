@@ -41,8 +41,14 @@ open class XMLElement: XMLNode {
     var attributes = [String: String]()
     var attribute = self.cNode.pointee.properties
     while attribute != nil {
-      if let key = ^-^attribute?.pointee.name, let value = self.attr(key) {
-        attributes[key] = value
+      // the value is read from this node: looking it up by name again would cost quadratic time
+      if let key = ^-^attribute?.pointee.name, attributes[key] == nil,
+         let content = xmlNodeListGetString(self.cNode.pointee.doc, attribute?.pointee.children, 1) {
+        attributes[key] = ^-^content
+        xmlFree(content)
+      }
+      else if let key = ^-^attribute?.pointee.name, attributes[key] == nil {
+        attributes[key] = ""
       }
       attribute = attribute?.pointee.next
     }
