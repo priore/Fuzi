@@ -91,8 +91,14 @@ open class XMLDocument {
   - returns: An `XMLDocument` with the contents of the specified XML string.
   */
   public convenience init(data: Data) throws {
-    let buffer = data.withUnsafeBytes { $0.bindMemory(to: Int8.self) }
-    try self.init(buffer: buffer)
+    // the bytes of a `Data` are valid only inside the closure that gives their address (a small one keeps them
+    // inside itself): the parser reads a copy that lasts until it has finished
+    let copy = UnsafeMutableBufferPointer<Int8>.allocate(capacity: data.count)
+    defer { copy.deallocate() }
+    data.withUnsafeBytes { bytes in
+      _ = bytes.copyBytes(to: UnsafeMutableRawBufferPointer(copy))
+    }
+    try self.init(buffer: UnsafeBufferPointer(copy))
   }
   
   /**
@@ -105,10 +111,11 @@ open class XMLDocument {
   - returns: An `XMLDocument` with the contents of the specified XML string.
   */
   public convenience init(cChars: [CChar]) throws {
-    let buffer = cChars.withUnsafeBufferPointer { buffer in
-        UnsafeBufferPointer(rebasing: buffer[0..<buffer.count])
-    }
-    try self.init(buffer: buffer)
+    // as `init(data:)`: a pointer to the elements is valid only inside the closure that gives it
+    let copy = UnsafeMutableBufferPointer<Int8>.allocate(capacity: cChars.count)
+    defer { copy.deallocate() }
+    _ = copy.initialize(from: cChars)
+    try self.init(buffer: UnsafeBufferPointer(copy))
   }
 
   /**
